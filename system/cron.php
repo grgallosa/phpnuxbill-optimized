@@ -1,5 +1,12 @@
 <?php
 
+// CLI-only: this script expires customers, disconnects routers and debits
+// balances for auto-renewal. It must never run from a web request.
+if (php_sapi_name() !== 'cli') {
+    http_response_code(403);
+    exit;
+}
+
 include "../init.php";
 $lockFile = "$CACHE_PATH/router_monitor.lock";
 
@@ -22,11 +29,7 @@ if (!flock($lock, LOCK_EX | LOCK_NB)) {
 }
 
 
-$isCli = true;
-if (php_sapi_name() !== 'cli') {
-    $isCli = false;
-    echo "<pre>";
-}
+$isCli = true; // guaranteed CLI by the guard at the top of this file
 echo "PHP Time\t" . date('Y-m-d H:i:s') . "\n";
 $res = ORM::raw_execute('SELECT NOW() AS WAKTU;');
 $statement = ORM::get_last_statement();
@@ -39,6 +42,12 @@ $_c = $config;
 
 
 $textExpired = Lang::getNotifText('expired');
+
+// Preload-free hot path: the recharge row itself is reused below, and
+// customer/plan lookups are memoised by id so a long expiry run issues at
+// most one query per distinct customer/plan instead of three per row.
+$planCache = [];
+$customerCache = [];
 
 $d = ORM::for_table('tbl_user_recharges')->where('status', 'on')->where_lte('expiration', date("Y-m-d"))->find_many();
 echo "Found " . count($d) . " user(s)\n";
@@ -53,20 +62,31 @@ foreach ($d as $ds) {
         if ($date_now >= $expiration) {
             echo " : EXPIRED \r\n";
 
-            // Fetch user recharge details
-            $u = ORM::for_table('tbl_user_recharges')->where('id', $ds['id'])->find_one();
+            // Reuse the row already fetched above; no second query for it.
+            $u = $ds;
             if (!$u) {
                 throw new Exception("User recharge record not found for ID: " . $ds['id']);
             }
 
-            // Fetch customer details
-            $c = ORM::for_table('tbl_customers')->where('id', $ds['customer_id'])->find_one();
+            // Fetch customer details (memoised by id)
+            $cid = $u['customer_id'];
+            if (!array_key_exists($cid, $customerCache)) {
+                $customerCache[$cid] = ORM::for_table('tbl_customers')->where('id', $cid)->find_one();
+            }
+            $c = $customerCache[$cid];
             if (!$c) {
                 $c = $u;
+            } else {
+                // Clone: device hooks may mutate the row; never poison the cache.
+                $c = clone $c;
             }
 
-            // Fetch plan details
-            $p = ORM::for_table('tbl_plans')->where('id', $u['plan_id'])->find_one();
+            // Fetch plan details (memoised by id)
+            $pid = $u['plan_id'];
+            if (!array_key_exists($pid, $planCache)) {
+                $planCache[$pid] = ORM::for_table('tbl_plans')->where('id', $pid)->find_one();
+            }
+            $p = $planCache[$pid] ? clone $planCache[$pid] : $planCache[$pid];
             if (!$p) {
                 throw new Exception("Plan not found for ID: " . $u['plan_id']);
             }
@@ -159,7 +179,6 @@ if ($config['router_check']) {
         echo "No active routers found in the database.\n";
         flock($lock, LOCK_UN);
         fclose($lock);
-        unlink($lockFile);
         exit;
     }
 
@@ -175,6 +194,7 @@ if ($config['router_check']) {
             [$ip, $port] = explode(':', $router->ip_address);
         }
         $isOnline = false;
+        $snapshot = ['router' => $router->name, 'online' => false];
 
         try {
             $timeout = 5;
@@ -205,11 +225,32 @@ if ($config['router_check']) {
         if ($isOnline) {
             $router->last_seen = date('Y-m-d H:i:s');
             $router->status = 'Online';
+            $snapshot['online'] = true;
+
+            // Background snapshot used by status polling endpoints/logs, so
+            // web requests never need a live RouterOS call. Bounded by a 3s
+            // connect timeout; failures only leave a thinner snapshot.
+            try {
+                if (!class_exists('MikrotikHotspot', false)) {
+                    require_once $DEVICE_PATH . DIRECTORY_SEPARATOR . 'MikrotikHotspot.php';
+                }
+                $client = (new MikrotikHotspot())->getClient($router->ip_address, $router->username, $router->password, 3);
+                if ($client) {
+                    $resource = $client->sendSync(new \PEAR2\Net\RouterOS\Request('/system/resource/print'));
+                    $snapshot['cpu_load'] = $resource->getProperty('cpu-load');
+                    $snapshot['uptime'] = $resource->getProperty('uptime');
+                    $snapshot['hotspot_active'] = count($client->sendSync(new \PEAR2\Net\RouterOS\Request('/ip/hotspot/active/print')));
+                    $snapshot['pppoe_active'] = count($client->sendSync(new \PEAR2\Net\RouterOS\Request('/ppp/active/print')));
+                }
+            } catch (Throwable $e) {
+                _log("Router snapshot failed for {$router->name}: " . $e->getMessage());
+            }
         } else {
             $router->status = 'Offline';
             $offlineRouters[] = $router;
         }
 
+        Mikrotik::writeRouterSnapshot($router->name, $snapshot);
         $router->save();
     }
 
@@ -243,7 +284,8 @@ if ($config['router_check']) {
 
 flock($lock, LOCK_UN);
 fclose($lock);
-unlink($lockFile);
+// Intentionally keep the lock file: unlinking it races with a concurrent
+// run that has just opened/created a new lock file.
 
 $timestampFile = "$UPLOAD_PATH/cron_last_run.txt";
 file_put_contents($timestampFile, time());

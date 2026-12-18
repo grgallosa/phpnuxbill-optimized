@@ -151,6 +151,193 @@ switch ($action) {
             echo '"' . implode('","', $row) . "\"\n";
         }
         break;
+    case 'import':
+        if (!in_array($admin['user_type'], ['SuperAdmin', 'Admin'])) {
+            _alert(Lang::T('You do not have permission to access this page'), 'danger', "dashboard");
+        }
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || empty($_FILES['import_file'])) {
+            $ui->assign('csrf_token', Csrf::generateAndStoreToken());
+            $ui->assign('import_mode', 'form');
+            $ui->display('admin/customers/import.tpl');
+            break;
+        }
+        $csrf_token = _post('csrf_token');
+        if (!Csrf::check($csrf_token)) {
+            r2(getUrl('customers/import'), 'e', Lang::T('Invalid or Expired CSRF Token') . ".");
+        }
+        $import_file = $_FILES['import_file'];
+        if (!isset($import_file['error']) || $import_file['error'] !== UPLOAD_ERR_OK) {
+            if (isset($import_file['error']) && in_array($import_file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+                r2(getUrl('customers/import'), 'e', Lang::T('File exceeds the maximum size of 5 MB.'));
+            }
+            r2(getUrl('customers/import'), 'e', Lang::T('Failed to upload file. Please try again.'));
+        }
+        if (empty($import_file['tmp_name']) || !is_uploaded_file($import_file['tmp_name'])) {
+            r2(getUrl('customers/import'), 'e', Lang::T('Failed to upload file. Please try again.'));
+        }
+        if (!isset($import_file['size']) || (int)$import_file['size'] > 5 * 1024 * 1024) {
+            r2(getUrl('customers/import'), 'e', Lang::T('File exceeds the maximum size of 5 MB.'));
+        }
+        $extension = strtolower(pathinfo((string)($import_file['name'] ?? ''), PATHINFO_EXTENSION));
+        if (!in_array($extension, ['csv', 'xlsx'], true)) {
+            r2(getUrl('customers/import'), 'e', Lang::T('Only CSV or XLSX files are supported. Please save the file as CSV or XLSX and try again.'));
+        }
+        $parsed = ['columns' => [], 'rows' => []];
+        try {
+            if ($extension === 'xlsx') {
+                $parsed = CustomerImport::parseXlsxFile($import_file['tmp_name']);
+            } else {
+                $contents = file_get_contents($import_file['tmp_name']);
+                if ($contents === false) {
+                    r2(getUrl('customers/import'), 'e', Lang::T('Failed to read uploaded file.'));
+                }
+                $parsed = CustomerImport::parseCsvText($contents);
+            }
+        } catch (InvalidArgumentException $e) {
+            r2(getUrl('customers/import'), 'e', $e->getMessage());
+        }
+        if (count($parsed['rows']) > 5000) {
+            r2(getUrl('customers/import'), 'e', Lang::T('The file exceeds the maximum of 5,000 data rows.'));
+        }
+        $exists = function ($username) {
+            return (bool)ORM::for_table('tbl_customers')->where('username', $username)->find_one();
+        };
+        $result = CustomerImport::validateRows($parsed['rows'], $exists, function () {
+            return Password::_gen();
+        });
+        $_SESSION['customer_import'] = [
+            'valid' => $result['valid'],
+            'skipped' => $result['skipped'],
+            'created_at' => time(),
+        ];
+        $ui->assign('import_mode', 'preview');
+        $ui->assign('valid_rows', $result['valid']);
+        $ui->assign('skipped_rows', $result['skipped']);
+        $ui->assign('valid_count', count($result['valid']));
+        $ui->assign('skipped_count', count($result['skipped']));
+        $ui->assign('csrf_token', Csrf::generateAndStoreToken());
+        $ui->display('admin/customers/import.tpl');
+        break;
+    case 'import-confirm':
+        if (!in_array($admin['user_type'], ['SuperAdmin', 'Admin'])) {
+            _alert(Lang::T('You do not have permission to access this page'), 'danger', "dashboard");
+        }
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            r2(getUrl('customers/import'), 'e', Lang::T('Invalid request method.'));
+        }
+        $csrf_token = _post('csrf_token');
+        if (!Csrf::check($csrf_token)) {
+            r2(getUrl('customers/import'), 'e', Lang::T('Invalid or Expired CSRF Token') . ".");
+        }
+        if (empty($_SESSION['customer_import']) || !isset($_SESSION['customer_import']['created_at']) || (time() - (int)$_SESSION['customer_import']['created_at'] > 1800)) {
+            unset($_SESSION['customer_import']);
+            r2(getUrl('customers/import'), 'e', 'Import preview expired. Please upload the file again.');
+        }
+        $preview = $_SESSION['customer_import'];
+        $valid_rows = $preview['valid'] ?? [];
+        $skipped_rows = $preview['skipped'] ?? [];
+        run_hook('add_customer'); #HOOK
+        $imported = [];
+        set_time_limit(-1);
+        foreach ($valid_rows as $entry) {
+            $data = $entry['data'] ?? [];
+            $username = (string)($data['username'] ?? '');
+            if (ORM::for_table('tbl_customers')->where('username', $username)->find_one()) {
+                $skipped_rows[] = [
+                    'row' => (int)($entry['row'] ?? 0),
+                    'username' => $username,
+                    'reason' => 'duplicate',
+                    'message' => 'Account already exists',
+                ];
+                continue;
+            }
+            $d = ORM::for_table('tbl_customers')->create();
+            $d->username = $username;
+            $d->password = $data['password'] ?? '';
+            $d->pppoe_username = $data['pppoe_username'] ?? '';
+            $d->pppoe_password = $data['pppoe_password'] ?? '';
+            $d->pppoe_ip = $data['pppoe_ip'] ?? '';
+            $d->email = $data['email'] ?? '';
+            $d->account_type = $data['account_type'] ?? 'Personal';
+            $d->fullname = $data['fullname'] ?? '';
+            $d->address = $data['address'] ?? '';
+            $d->created_by = $admin['id'];
+            $d->phonenumber = Lang::phoneFormat($data['phonenumber'] ?? '');
+            $d->service_type = $data['service_type'] ?? 'Others';
+            $d->coordinates = $data['coordinates'] ?? '';
+            $d->city = $data['city'] ?? '';
+            $d->district = $data['district'] ?? '';
+            $d->state = $data['state'] ?? '';
+            $d->zip = $data['zip'] ?? '';
+            $d->save();
+            $imported[] = [
+                'username' => $username,
+                'password' => (string)($data['password'] ?? ''),
+                'fullname' => (string)($data['fullname'] ?? ''),
+            ];
+        }
+        $_SESSION['customer_import_result'] = $imported;
+        unset($_SESSION['customer_import']);
+        if (function_exists('_log')) {
+            _log('Bulk imported ' . count($imported) . ' customers', 'User', 0);
+        }
+        $ui->assign('import_mode', 'result');
+        $ui->assign('imported_rows', $imported);
+        $ui->assign('skipped_rows', $skipped_rows);
+        $ui->assign('imported_count', count($imported));
+        $ui->assign('skipped_count', count($skipped_rows));
+        $ui->assign('csrf_token', Csrf::generateAndStoreToken());
+        $ui->display('admin/customers/import.tpl');
+        break;
+    case 'import-credentials':
+        if (!in_array($admin['user_type'], ['SuperAdmin', 'Admin'])) {
+            _alert(Lang::T('You do not have permission to access this page'), 'danger', "dashboard");
+        }
+        $csrf_token = _req('token');
+        if (!Csrf::check($csrf_token)) {
+            r2(getUrl('customers'), 'e', Lang::T('Invalid or Expired CSRF Token') . ".");
+        }
+        if (empty($_SESSION['customer_import_result'])) {
+            r2(getUrl('customers/import'), 'e', Lang::T('No import results available. Please import customers first.'));
+        }
+        set_time_limit(-1);
+        header('Pragma: public');
+        header('Expires: 0');
+        header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
+        header("Content-type: text/csv");
+        header('Content-Disposition: attachment;filename="customer-import-credentials-' . date('Y-m-d_H_i') . '.csv"');
+        header('Content-Transfer-Encoding: binary');
+        $fp = fopen('php://output', 'wb');
+        fputcsv($fp, ['username', 'password', 'fullname']);
+        $guardFormula = function ($value) {
+            $value = (string)$value;
+            if ($value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+                return "'" . $value;
+            }
+            return $value;
+        };
+        foreach ($_SESSION['customer_import_result'] as $imported_customer) {
+            fputcsv($fp, [
+                $guardFormula($imported_customer['username'] ?? ''),
+                $guardFormula($imported_customer['password'] ?? ''),
+                $guardFormula($imported_customer['fullname'] ?? ''),
+            ]);
+        }
+        fclose($fp);
+        break;
+    case 'import-template':
+        if (!in_array($admin['user_type'], ['SuperAdmin', 'Admin'])) {
+            _alert(Lang::T('You do not have permission to access this page'), 'danger', "dashboard");
+        }
+        set_time_limit(-1);
+        header('Pragma: public');
+        header('Expires: 0');
+        header('Cache-Control: must-revalidate, post-check=0, pre-check=0');
+        header("Content-type: text/csv");
+        header('Content-Disposition: attachment;filename="customer-import-template.csv"');
+        header('Content-Transfer-Encoding: binary');
+        echo CustomerImport::sampleCsv();
+        break;
     case 'add':
         if (!in_array($admin['user_type'], ['SuperAdmin', 'Admin', 'Agent', 'Sales'])) {
             _alert(Lang::T('You do not have permission to access this page'), 'danger', "dashboard");
@@ -279,10 +466,20 @@ switch ($action) {
         }
         $bs = ORM::for_table('tbl_user_recharges')->where('customer_id', $id_customer)->where('status', 'on')->findMany();
         if ($bs) {
+            // Hoist the customer lookup out of the loop and batch-load plans
+            // (was 1 + 2N queries; the same customer row was re-fetched per bill).
+            $c = ORM::for_table('tbl_customers')->find_one($id_customer);
+            $planIds = [];
+            foreach ($bs as $b) {
+                $planIds[$b['plan_id']] = true;
+            }
+            $plans = [];
+            foreach (ORM::for_table('tbl_plans')->where_in('id', array_keys($planIds))->find_many() as $pl) {
+                $plans[$pl['id']] = $pl;
+            }
             $routers = [];
             foreach ($bs as $b) {
-                $c = ORM::for_table('tbl_customers')->find_one($id_customer);
-                $p = ORM::for_table('tbl_plans')->where('id', $b['plan_id'])->find_one();
+                $p = $plans[$b['plan_id']] ?? null;
                 if ($p) {
                     $routers[] = $b['routers'];
                     $dvc = Package::getDevice($p);
@@ -430,8 +627,18 @@ switch ($action) {
             ORM::for_table('tbl_customers_fields')->where('customer_id', $id)->delete_many();
             //Delete active package
             $turs = ORM::for_table('tbl_user_recharges')->where('username', $c['username'])->find_many();
+            $planIds = [];
             foreach ($turs as $tur) {
-                $p = ORM::for_table('tbl_plans')->find_one($tur['plan_id']);
+                $planIds[$tur['plan_id']] = true;
+            }
+            $plans = [];
+            if (!empty($planIds)) {
+                foreach (ORM::for_table('tbl_plans')->where_in('id', array_keys($planIds))->find_many() as $pl) {
+                    $plans[$pl['id']] = $pl;
+                }
+            }
+            foreach ($turs as $tur) {
+                $p = $plans[$tur['plan_id']] ?? null;
                 if ($p) {
                     $dvc = Package::getDevice($p);
                     if ($_app_stage != 'demo') {
@@ -792,8 +999,24 @@ switch ($action) {
 
             if ($userDiff || $pppoeDiff || $pppoeIpDiff || $passDiff) {
                 $turs = ORM::for_table('tbl_user_recharges')->where('customer_id', $c['id'])->findMany();
+                $planIds = [];
                 foreach ($turs as $tur) {
-                    $p = ORM::for_table('tbl_plans')->find_one($tur['plan_id']);
+                    $planIds[$tur['plan_id']] = true;
+                }
+                $plans = [];
+                if (!empty($planIds)) {
+                    foreach (ORM::for_table('tbl_plans')->where_in('id', array_keys($planIds))->find_many() as $pl) {
+                        $plans[$pl['id']] = $pl;
+                    }
+                }
+                foreach ($turs as $tur) {
+                    $p = $plans[$tur['plan_id']] ?? null;
+                    if (!$p) {
+                        // Plan deleted: still propagate the username change.
+                        $tur->username = $username;
+                        $tur->save();
+                        continue;
+                    }
                     $dvc = Package::getDevice($p);
                     if ($_app_stage != 'demo') {
                         // if has active package
@@ -831,12 +1054,162 @@ switch ($action) {
         }
         break;
 
+    case 'list-json':
+        // Skeleton-screen data endpoint for the Customers list shell.
+        // Read-only: release the session lock so parallel polls are not
+        // serialised, and never open RouterOS sockets here — online dots
+        // come from the short-TTL cache written by device polling
+        // (Mikrotik::onlineCacheGet), null = unknown.
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        try {
+            $statuses = ORM::for_table('tbl_customers')->getEnum("status");
+            $filter = (string)_req('filter', 'Active');
+            if (!in_array($filter, $statuses, true)) {
+                $filter = in_array('Active', $statuses, true) ? 'Active' : ($statuses[0] ?? 'Active');
+            }
+            $orderWhitelist = ['username', 'fullname', 'lastname', 'created_at', 'balance', 'status'];
+            $order = (string)_req('order', 'username');
+            if (!in_array($order, $orderWhitelist, true)) {
+                $order = 'username';
+            }
+            $orderby = strtolower((string)_req('orderby', 'asc'));
+            if ($orderby !== 'desc') {
+                $orderby = 'asc';
+            }
+            $perPageWhitelist = [10, 25, 50, 100, 200, 500, 1000];
+            $per_page = (int)_req('per_page', !empty($_COOKIE['customer_per_page']) ? $_COOKIE['customer_per_page'] : (!empty($config['customer_per_page']) ? $config['customer_per_page'] : 30));
+            if (!in_array($per_page, $perPageWhitelist, true)) {
+                $per_page = 30;
+            }
+            $page = max(1, (int)_req('page', 1));
+            $search = trim((string)_req('search', ''));
+            if (mb_strlen($search) > 100) {
+                $search = mb_substr($search, 0, 100);
+            }
+
+            $query = ORM::for_table('tbl_customers')
+                ->selects(['id', 'username', 'fullname', 'phonenumber', 'email', 'coordinates',
+                    'account_type', 'balance', 'service_type', 'pppoe_username', 'pppoe_ip',
+                    'status', 'photo', 'created_at']);
+            if ($search !== '') {
+                $like = '%' . $search . '%';
+                $query->whereRaw("(username LIKE ? OR fullname LIKE ? OR address LIKE ? " .
+                    "OR phonenumber LIKE ? OR email LIKE ?) AND status = ?",
+                    [$like, $like, $like, $like, $like, $filter]);
+            } else {
+                $query->where("status", $filter);
+            }
+            if ($order == 'lastname') {
+                $query->order_by_expr("SUBSTR(fullname, INSTR(fullname, ' ')) $orderby");
+            } elseif ($orderby == 'asc') {
+                $query->order_by_asc($order);
+            } else {
+                $query->order_by_desc($order);
+            }
+
+            $total = (int)$query->count();
+            $pages = $total > 0 ? (int)ceil($total / $per_page) : 0;
+            if ($pages > 0 && $page > $pages) {
+                $page = $pages;
+            }
+            $rows = $total > 0 ? $query->offset(($page - 1) * $per_page)->limit($per_page)->find_array() : [];
+
+            // Plans for this page in ONE batched query; online state from cache only.
+            $custIds = array_column($rows, 'id');
+            $plansByCustomer = [];
+            if (!empty($custIds)) {
+                $recharges = ORM::for_table('tbl_user_recharges')
+                    ->selects(['customer_id', 'plan_id', 'namebp', 'expiration', 'time', 'status'])
+                    ->where_in('customer_id', $custIds)
+                    ->find_array();
+                $planIds = array_values(array_unique(array_column($recharges, 'plan_id')));
+                $planMap = [];
+                if (!empty($planIds)) {
+                    foreach (ORM::for_table('tbl_plans')->selects(['id', 'device', 'routers'])->where_in('id', $planIds)->find_array() as $pl) {
+                        $planMap[(int)$pl['id']] = $pl;
+                    }
+                }
+                $checkOnline = (($config['check_customer_online'] ?? '') === 'yes');
+                $usernameById = [];
+                foreach ($rows as $r) {
+                    $usernameById[(int)$r['id']] = (string)$r['username'];
+                }
+                $typeKeyMap = ['MikrotikHotspot' => 'hotspot', 'MikrotikPppoe' => 'pppoe', 'MikrotikVpn' => 'vpn'];
+                foreach ($recharges as $rc) {
+                    $cid = (int)$rc['customer_id'];
+                    $online = null;
+                    if ($checkOnline && $rc['status'] == 'on') {
+                        $pl = $planMap[(int)$rc['plan_id']] ?? null;
+                        $typeKey = $pl ? ($typeKeyMap[(string)($pl['device'] ?? '')] ?? null) : null;
+                        if ($pl && $typeKey) {
+                            [$hit, $val] = Mikrotik::onlineCacheGet((string)($pl['routers'] ?? ''), $usernameById[$cid] ?? '', $typeKey);
+                            $online = $hit ? !empty($val) : null;
+                        }
+                    }
+                    $plansByCustomer[$cid][] = [
+                        'namebp' => (string)$rc['namebp'],
+                        'status' => (string)$rc['status'],
+                        'online' => $online,
+                        'expired_formatted' => Lang::dateAndTimeFormat($rc['expiration'], $rc['time']),
+                    ];
+                }
+            }
+
+            $outRows = [];
+            $uploadRel = ltrim(str_replace($root_path, '', (string)$UPLOAD_PATH), '/');
+            foreach ($rows as $r) {
+                $outRows[] = [
+                    'id' => (int)$r['id'],
+                    'username' => (string)$r['username'],
+                    'fullname' => (string)($r['fullname'] ?? ''),
+                    'phonenumber' => (string)($r['phonenumber'] ?? ''),
+                    'email' => (string)($r['email'] ?? ''),
+                    'coordinates' => (string)($r['coordinates'] ?? ''),
+                    'account_type' => (string)($r['account_type'] ?? ''),
+                    'balance' => (float)$r['balance'],
+                    'balance_formatted' => Lang::moneyFormat((float)$r['balance']),
+                    'service_type' => (string)($r['service_type'] ?? ''),
+                    'pppoe_username' => (string)($r['pppoe_username'] ?? ''),
+                    'pppoe_ip' => (string)($r['pppoe_ip'] ?? ''),
+                    'status' => (string)$r['status'],
+                    'status_label' => Lang::T((string)$r['status']),
+                    'photo_url' => APP_URL . '/' . $uploadRel . '/' . ltrim((string)($r['photo'] ?? ''), '/') . '.thumb.jpg',
+                    'created_formatted' => Lang::dateTimeFormat($r['created_at']),
+                    'plans' => $plansByCustomer[(int)$r['id']] ?? [],
+                ];
+            }
+
+            echo json_encode([
+                'rows' => $outRows,
+                'pagination' => ['page' => $page, 'pages' => $pages, 'total' => $total, 'per_page' => $per_page],
+            ], JSON_UNESCAPED_SLASHES);
+        } catch (Throwable $e) {
+            error_log('customers/list-json failed: ' . $e->getMessage());
+            http_response_code(500);
+            echo json_encode(['error' => 'Failed to load customers']);
+        }
+        die();
+
     default:
         run_hook('list_customers'); #HOOK
-        $search = _req('search');
-        $order = _req('order', 'username');
-        $filter = _req('filter', 'Active');
-        $orderby = _req('orderby', 'asc');
+        $search = trim((string)_req('search', ''));
+        $order = (string)_req('order', 'username');
+        if (!in_array($order, ['username', 'fullname', 'lastname', 'created_at', 'balance', 'status'], true)) {
+            $order = 'username';
+        }
+        $filter = (string)_req('filter', 'Active');
+        $statuses = ORM::for_table('tbl_customers')->getEnum("status");
+        if (!in_array($filter, $statuses, true)) {
+            $filter = in_array('Active', $statuses, true) ? 'Active' : ($statuses[0] ?? 'Active');
+        }
+        $orderby = strtolower((string)_req('orderby', 'asc'));
+        if (!in_array($orderby, ['asc', 'desc'], true)) {
+            $orderby = 'asc';
+        }
         $order_pos = [
             'username' => 0,
             'created_at' => 8,
@@ -844,13 +1217,18 @@ switch ($action) {
             'status' => 7
         ];
 
-        $append_url = "&order=" . urlencode($order) . "&filter=" . urlencode($filter) . "&orderby=" . urlencode($orderby);
-
+        // The list query is built ONLY for the CSV export below. The normal
+        // page render is a skeleton shell filled by skeleton.js from the
+        // list-json endpoint, so first paint never waits on the list query.
+        if (_post('export', '') == 'csv') {
         if ($search != '') {
             $like = '%' . $search . '%';
+            // Parenthesise the OR group: previously `AND status = ?` bound only
+            // to the email term (operator precedence), so the status filter was
+            // silently ignored for every other column match.
             $query = ORM::for_table('tbl_customers')
-                ->whereRaw("username LIKE ? OR fullname LIKE ? OR address LIKE ? " .
-                    "OR phonenumber LIKE ? OR email LIKE ? AND status = ?",
+                ->whereRaw("(username LIKE ? OR fullname LIKE ? OR address LIKE ? " .
+                    "OR phonenumber LIKE ? OR email LIKE ?) AND status = ?",
                     [$like, $like, $like, $like, $like, $filter]);
         } else {
             $query = ORM::for_table('tbl_customers');
@@ -864,6 +1242,7 @@ switch ($action) {
             } else {
                 $query->order_by_desc($order);
             }
+        }
         }
         if (_post('export', '') == 'csv') {
             $csrf_token = _post('csrf_token');
@@ -933,13 +1312,18 @@ switch ($action) {
 
         $per_page = !empty($_COOKIE['customer_per_page']) ? $_COOKIE['customer_per_page'] : (!empty($config['customer_per_page']) ? $config['customer_per_page'] : '30');
 
-        $d = Paginator::findMany($query, ['search' => $search], $per_page, $append_url);
-        $ui->assign('d', $d);
-        $ui->assign('statuses', ORM::for_table('tbl_customers')->getEnum("status"));
+        // Split render: NO list query / paginator here. The template paints
+        // filters + pagination frame + skeleton rows immediately;
+        // skeleton.js fills rows from customers/list-json (see above).
+        $ui->assign('xheader', '<link rel="stylesheet" href="' . APP_URL . '/ui/ui_custom/styles/skeleton.css?v=2026.12.13">');
+        $ui->assign('xfooter', '<script src="' . APP_URL . '/ui/ui_custom/styles/skeleton.js?v=2026.12.13" defer></script>');
+        $ui->assign('d', []);
+        $ui->assign('per_page', $per_page);
+        $ui->assign('statuses', $statuses);
         $ui->assign('filter', $filter);
         $ui->assign('search', $search);
         $ui->assign('order', $order);
-        $ui->assign('order_pos', $order_pos[$order]);
+        $ui->assign('order_pos', $order_pos[$order] ?? 0);
         $ui->assign('orderby', $orderby);
         $ui->assign('csrf_token',  Csrf::generateAndStoreToken());
         $ui->display('admin/customers/list.tpl');

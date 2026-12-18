@@ -16,58 +16,120 @@
 <script src="{$app_url}/ui/ui/scripts/custom.js?2025.2.5"></script>
 
 <script>
-    document.getElementById('openSearch').addEventListener('click', function () {
-        document.getElementById('searchOverlay').style.display = 'flex';
-    });
+    const openSearch = document.getElementById('openSearch');
+    const closeSearch = document.getElementById('closeSearch');
+    const searchOverlay = document.getElementById('searchOverlay');
+    const searchTerm = document.getElementById('searchTerm');
+    const searchEsc = document.getElementById('searchEsc');
+    const searchSuggestions = document.getElementById('searchSuggestions');
 
-    document.getElementById('closeSearch').addEventListener('click', function () {
-        document.getElementById('searchOverlay').style.display = 'none';
-    });
+    function hideSearch() {
+        searchOverlay.style.display = 'none';
+        searchOverlay.setAttribute('aria-hidden', 'true');
+        openSearch.focus();
+    }
 
-    document.getElementById('searchTerm').addEventListener('keyup', function () {
-        let query = this.value;
+    function renderSearchResults(data) {
+        if (data.trim() !== '') {
+            $('#searchResults').html(data).show();
+            if (window.lucide) lucide.createIcons();
+        } else {
+            $('#searchResults').empty().hide();
+        }
+    }
+
+    function fetchSearchResults() {
         $.ajax({
             url: '{Text::url('search_user')}',
             type: 'GET',
-            data: { query: query },
-            success: function (data) {
-                if (data.trim() !== '') {
-                    $('#searchResults').html(data).show();
-                } else {
-                    $('#searchResults').html('').hide();
-                }
-            }
+            data: { query: searchTerm.value },
+            success: renderSearchResults
         });
-    });
-</script>
+    }
 
-<script>
+    function syncSearchPanels() {
+        const empty = searchTerm.value.trim() === '';
+        if (searchSuggestions) searchSuggestions.style.display = empty ? '' : 'none';
+        if (empty) $('#searchResults').empty().hide();
+    }
+
+    function openSearchDialog() {
+        searchOverlay.style.display = 'flex';
+        searchOverlay.setAttribute('aria-hidden', 'false');
+        searchTerm.focus();
+        syncSearchPanels();
+    }
+
+    openSearch.addEventListener('click', openSearchDialog);
+    if (searchEsc) searchEsc.addEventListener('click', hideSearch);
+    closeSearch.addEventListener('click', hideSearch);
+    searchOverlay.addEventListener('click', (event) => {
+        if (event.target === searchOverlay) hideSearch();
+    });
+    document.addEventListener('keydown', (event) => {
+        const isOpen = searchOverlay.getAttribute('aria-hidden') === 'false';
+        if (event.key === 'Escape' && isOpen) {
+            hideSearch();
+            return;
+        }
+        if (isOpen) return;
+        // Desktop shortcuts (Shipbits search-modal pattern): Ctrl/Cmd+K,
+        // or "/" anywhere the user is not already typing.
+        const target = event.target;
+        const typing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' ||
+            target.tagName === 'SELECT' || target.isContentEditable);
+        if (((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') ||
+            (event.key === '/' && !typing)) {
+            event.preventDefault();
+            openSearchDialog();
+        }
+    });
+
+    searchTerm.addEventListener('focus', function () {
+        if (this.value.trim() === '') syncSearchPanels();
+    });
+
+    searchTerm.addEventListener('keydown', function (event) {
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+        const links = Array.from(document.querySelectorAll('#searchResults a, #searchSuggestions a'))
+            .filter(link => link.offsetParent !== null);
+        if (!links.length) return;
+        event.preventDefault();
+        const index = links.indexOf(document.activeElement);
+        const next = event.key === 'ArrowDown'
+            ? links[(index + 1) % links.length]
+            : links[(index < 0 ? 0 : index - 1 + links.length) % links.length];
+        next.focus();
+    });
+
+    searchTerm.addEventListener('keyup', function (event) {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter') return;
+        if (this.value.trim() === '') {
+            syncSearchPanels();
+            return;
+        }
+        if (searchSuggestions) searchSuggestions.style.display = 'none';
+        fetchSearchResults();
+    });
+
+    const toggleLink = document.querySelector('.toggle-container');
     const toggleIcon = document.getElementById('toggleIcon');
     const body = document.body;
-    const savedMode = localStorage.getItem('mode');
-    if (savedMode === 'dark') {
-        body.classList.add('dark-mode');
-        toggleIcon.textContent = '🌞';
-    }
 
     function setMode(mode) {
-        if (mode === 'dark') {
-            body.classList.add('dark-mode');
-            toggleIcon.textContent = '🌞';
-        } else {
-            body.classList.remove('dark-mode');
-            toggleIcon.textContent = '🌜';
-        }
+        const dark = mode === 'dark';
+        body.classList.toggle('dark-mode', dark);
+        toggleIcon.innerHTML = '<i data-lucide="' + (dark ? 'sun' : 'moon') + '"></i>';
+        lucide.createIcons();
     }
 
-    toggleIcon.addEventListener('click', () => {
-        if (body.classList.contains('dark-mode')) {
-            setMode('light');
-            localStorage.setItem('mode', 'light');
-        } else {
-            setMode('dark');
-            localStorage.setItem('mode', 'dark');
-        }
+    setMode(localStorage.getItem('mode') === 'dark' ? 'dark' : 'light');
+
+    toggleLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        const next = body.classList.contains('dark-mode') ? 'light' : 'dark';
+        setMode(next);
+        localStorage.setItem('mode', next);
     });
 </script>
 

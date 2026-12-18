@@ -18,8 +18,8 @@
     </div>
 {else}
     <div class="form-group">
-        <label class="col-md-3 control-label">{ucwords(str_replace('_',' ', $field['name']))}</label>
-        <div class="col-md-9">
+        <label class="col-md-12 control-label">{ucwords(str_replace('_',' ', $field['name']))}</label>
+        <div class="col-md-12">
             {if $field['type'] == 'option'}
                 <select class="form-control" {if $field['required'] == 1} required{/if} name="{$field['name']}"
                     style="width: 100%">

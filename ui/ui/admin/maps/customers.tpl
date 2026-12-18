@@ -45,8 +45,13 @@
                 maxZoom: 20
         }).addTo(map);
 
+        function escHtml(v) {
+            return String(v === null || v === undefined ? '' : v)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
         customers.forEach(function(customer) {
-            var name = customer.id;
             var name = customer.name;
             var info = customer.info;
             var direction = customer.direction;
@@ -55,12 +60,12 @@
             var address = customer.address;
 
             // Create a popup for the marker
-            var popupContent = "<strong>Name</strong>: " + name + "<br>" +
-                "<strong>Info</strong>: " + info + "<br>" +
-                "<strong>Balance</strong>: " + balance + "<br>" +
-                "<strong>Address</strong>: " + address + "<br>" +
-                "<a href='{/literal}{Text::url('customers/view/')}{literal}"+ customer.id +"'>More Info</a> &bull; " +
-                "<a href='https://www.google.com/maps/dir//" + direction + "' target='maps'>Get Direction</a><br>";
+            var popupContent = "<strong>Name</strong>: " + escHtml(name) + "<br>" +
+                "<strong>Info</strong>: " + escHtml(info) + "<br>" +
+                "<strong>Balance</strong>: " + escHtml(balance) + "<br>" +
+                "<strong>Address</strong>: " + escHtml(address) + "<br>" +
+                "<a href='{/literal}{Text::url('customers/view/')}{literal}"+ encodeURIComponent(customer.id) +"'>More Info</a> &bull; " +
+                "<a href='https://www.google.com/maps/dir//" + encodeURIComponent(direction || '') + "' target='maps'>Get Direction</a><br>";
 
             // Add marker to map
             var marker = L.marker(JSON.parse(coordinates)).addTo(group);

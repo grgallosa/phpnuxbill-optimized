@@ -913,5 +913,6 @@
     "Optional_template_name": "Optional template name",
     "Search_by_Username": "Search by Username",
     "Backup_File__JSON_": "Backup File (JSON)",
-    "All_fields_are_required": "All fields are required"
+    "All_fields_are_required": "All fields are required",
+    "Notifications": "Notifications"
 }

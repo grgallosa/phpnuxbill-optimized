@@ -21,7 +21,7 @@
     <script src="{$app_url}/ui/ui/scripts/sweetalert2.all.min.js"></script>
     <link rel="stylesheet" href="{$app_url}/ui/ui/styles/phpnuxbill.customer.css?2025.2.4" />
     <link rel="stylesheet" href="{$app_url}/ui/ui/fonts/phosphor-bold/style.css" />
-    <link rel="stylesheet" href="{$app_url}/ui/ui_custom/styles/theme.css?v=2026.12.18aa" />
+    <link rel="stylesheet" href="{$app_url}/ui/ui_custom/styles/theme.css?v=2026.12.18ae" />
     <script src="{$app_url}/ui/ui_custom/styles/ui.js?v=2026.12.12b" defer></script>
 
     <style>
@@ -44,6 +44,7 @@
             </a>
             <nav class="navbar navbar-static-top">
                 <a href="#" class="sidebar-toggle" data-toggle="push-menu" role="button">
+                    <i class="ph-bold ph-sidebar-simple" aria-hidden="true"></i>
                     <span class="sr-only">Toggle navigation</span>
                 </a>
                 <div class="navbar-custom-menu">
@@ -53,22 +54,9 @@
                                 <span class="toggle-icon" id="toggleIcon"><i class="ph-bold ph-moon" aria-hidden="true"></i></span>
                             </a>
                         </li>
-                        <li class="dropdown tasks-menu">
-                            <a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="true">
-                                <i class="ph-bold ph-flag"></i>
-                            </a>
-                            <ul class="dropdown-menu">
-                                <li>
-                                    <!-- inner menu: contains the actual data -->
-                                    <ul class="menu" api-get-text="{Text::url('autoload_user/language&select=',$user_language)}"><li><span class="nux-skel nux-skel-row" aria-hidden="true"></span></li></ul>
-                                </li>
-                            </ul>
-                        </li>
                         <li class="dropdown notifications-menu">
-                            <a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false">
-                                <i class="ph-bold ph-envelope-simple"></i>
-                                <span class="label label-warning"
-                                    api-get-text="{Text::url('autoload_user/inbox_unread')}"><span class="nux-skel nux-skel-dot" aria-hidden="true"></span></span>
+                            <a href="#" class="dropdown-toggle" data-toggle="dropdown" aria-expanded="false" aria-label="{Lang::T('Notifications')}">
+                                <i class="ph-bold ph-bell" aria-hidden="true"></i>
                             </a>
                             <ul class="dropdown-menu">
                                 <li>
@@ -87,14 +75,14 @@
                                     <span>{$_user['fullname']}</span>
                                 {/if}
                                 <img src="{$app_url}/{$UPLOAD_PATH}{$_user['photo']}.thumb.jpg"
-                                    onerror="this.onerror=null;this.src='{$app_url}/{$UPLOAD_PATH}/user.default.jpg'" class="user-image"
-                                    alt="User Image">
+                                    onerror="this.onerror=null;this.src='{$app_url}/{$UPLOAD_PATH}/admin.default.png'" class="user-image"
+                                    style="background:transparent;" alt="User Image">
                             </a>
                             <ul class="dropdown-menu">
                                 <li class="user-header">
                                     <img src="{$app_url}/{$UPLOAD_PATH}{$_user['photo']}.thumb.jpg"
-                                        onerror="this.onerror=null;this.src='{$app_url}/{$UPLOAD_PATH}/user.default.jpg'" class="img-circle"
-                                        alt="User Image">
+                                        onerror="this.onerror=null;this.src='{$app_url}/{$UPLOAD_PATH}/admin.default.png'" class="img-circle"
+                                        style="background:transparent;" alt="User Image">
 
                                     <p>
                                         {$_user['fullname']}
@@ -105,7 +93,7 @@
                                 <li class="user-body">
                                     <div class="row">
                                         <div class="col-xs-7 text-center text-sm">
-                                            <a href="{Text::url('accounts/change-password')}"><i class="ph-bold ph-gear"></i>
+                                            <a href="{Text::url('accounts/change-password')}"><i class="ph-bold ph-key"></i>
                                                 {Lang::T('Change Password')}</a>
                                         </div>
                                         <div class="col-xs-5 text-center text-sm">
@@ -117,7 +105,7 @@
                                 <li class="user-footer">
                                     <div class="pull-right">
                                         <a href="{Text::url('logout')}" class="btn btn-default btn-flat"><i
-                                                class="ph-bold ph-power"></i> {Lang::T('Logout')}</a>
+                                                class="ph-bold ph-sign-out"></i> {Lang::T('Logout')}</a>
                                     </div>
                                 </li>
                             </ul>
@@ -144,14 +132,6 @@
                         </a>
                     </li>
                     {$_MENU_AFTER_INBOX}
-                    {if $_c['disable_voucher'] != 'yes'}
-                        <li {if $_system_menu eq 'voucher'}class="active" {/if}>
-                            <a href="{Text::url('voucher/activation')}">
-                                <i class="ph-bold ph-ticket"></i>
-                                <span>Voucher</span>
-                            </a>
-                        </li>
-                    {/if}
                     {if $_c['payment_gateway'] != 'none' or $_c['payment_gateway'] == '' }
                         {if $_c['enable_balance'] == 'yes'}
                             <li {if $_system_menu eq 'balance'}class="active" {/if}>
@@ -197,17 +177,18 @@
 
                 {if isset($notify)}
                     <script>
-                        // Display SweetAlert toast notification
                         Swal.fire({
-                            icon: '{if $notify_t == "s"}success{else}warning{/if}',
-                            title: '{$notify}',
+                            toast: true,
+                            icon: '{if $notify_t == "s"}success{elseif $notify_t == "w"}warning{elseif $notify_t == "e"}error{else}info{/if}',
+                            iconHtml: '<i class="ph-bold ph-{if $notify_t == "s"}check-circle{elseif $notify_t == "w"}warning{elseif $notify_t == "e"}x-circle{else}info{/if}" aria-hidden="true"></i>',
+                            title: '{$notify|escape:"javascript"}',
                             position: 'top-end',
                             showConfirmButton: false,
-                            timer: 5000,
+                            timer: 4000,
                             timerProgressBar: true,
                             didOpen: (toast) => {
-                                toast.addEventListener('mouseenter', Swal.stopTimer)
-                                toast.addEventListener('mouseleave', Swal.resumeTimer)
+                                toast.addEventListener('mouseenter', Swal.stopTimer);
+                                toast.addEventListener('mouseleave', Swal.resumeTimer);
                             }
                         });
                     </script>

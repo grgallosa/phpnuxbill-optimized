@@ -20,6 +20,7 @@ $ui->assign('xfooter', '<script src="' . APP_URL . '/ui/ui_custom/maps/cuartero-
 
 switch ($action) {
     case 'customer':
+        $search = '';
         if(!empty(_req('search'))){
             $search = _req('search');
             $like = '%' . $search . '%';

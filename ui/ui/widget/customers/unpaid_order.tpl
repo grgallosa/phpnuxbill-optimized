@@ -1,48 +1,38 @@
 {if $unpaid }
-    <div class="box box-danger box-solid">
-        <div class="box-header">
-            <h3 class="box-title">{Lang::T('Unpaid Order')}</h3>
+    <div class="panel panel-danger panel-hovered mb20">
+        <div class="panel-heading" style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+            <span>{Lang::T('Unpaid Order')}</span>
         </div>
-        <div style="margin-left: 5px; margin-right: 5px;">
-            <table class="table table-condensed table-bordered table-striped table-hover"
-                style="margin-bottom: 0px;">
+        <div class="panel-body" style="padding:0;">
+            <table class="table table-hover table-condensed" style="margin-bottom:0;">
                 <tbody>
                     <tr>
-                        <td>{Lang::T('expired')}</td>
-                        <td>{Lang::dateTimeFormat($unpaid['expired_date'])} </td>
+                        <td class="text-muted" style="width:42%; padding-left:16px;">{Lang::T('expired')}</td>
+                        <td style="padding-right:16px;">{Lang::dateTimeFormat($unpaid['expired_date'])}</td>
                     </tr>
                     <tr>
-                        <td>{Lang::T('Package Name')}</td>
-                        <td>{$unpaid['plan_name']}</td>
+                        <td class="text-muted" style="padding-left:16px;">{Lang::T('Package Name')}</td>
+                        <td style="padding-right:16px;">{$unpaid['plan_name']}</td>
                     </tr>
                     <tr>
-                        <td>{Lang::T('Package Price')}</td>
-                        <td>{$unpaid['price']}</td>
+                        <td class="text-muted" style="padding-left:16px;">{Lang::T('Package Price')}</td>
+                        <td style="padding-right:16px;">{$unpaid['price']}</td>
                     </tr>
                     <tr>
-                        <td>{Lang::T('Routers')}</td>
-                        <td>{$unpaid['routers']}</td>
+                        <td class="text-muted" style="padding-left:16px;">{Lang::T('Routers')}</td>
+                        <td style="padding-right:16px;">{$unpaid['routers']}</td>
                     </tr>
                 </tbody>
-            </table> &nbsp;
+            </table>
         </div>
-        <div class="box-footer p-2">
-            <div class="btn-group btn-group-justified mb15">
-                <div class="btn-group">
-                    <a href="{Text::url('order/view/', $unpaid['id'], '/cancel')}" class="btn btn-danger btn-sm"
-                        onclick="return ask(this, '{Lang::T('Cancel it?')}')">
-                        <span class="ph-bold ph-trash"></span>
-                        {Lang::T('Cancel')}
-                    </a>
-                </div>
-                <div class="btn-group">
-                    <a class="btn btn-success btn-block btn-sm" href="{Text::url('order/view/',$unpaid['id'])}">
-                        <span class="icon"><i class="ph-bold ph-credit-card"></i></span>
-                        <span>{Lang::T('PAY NOW')}</span>
-                    </a>
-                </div>
-            </div>
-
-        </div>&nbsp;&nbsp;
+        <div class="nux-card-footer" style="display:flex; align-items:center; justify-content:flex-end; gap:8px;">
+            <a href="{Text::url('order/view/', $unpaid['id'], '/cancel')}" class="btn btn-danger btn-sm"
+                onclick="return ask(this, '{Lang::T('Cancel it?')}')">
+                <i class="ph-bold ph-trash" aria-hidden="true"></i> {Lang::T('Cancel')}
+            </a>
+            <a class="btn btn-primary btn-sm" style="color:#fff;" href="{Text::url('order/view/',$unpaid['id'])}">
+                <i class="ph-bold ph-credit-card" aria-hidden="true"></i> {Lang::T('PAY NOW')}
+            </a>
+        </div>
     </div>
 {/if}

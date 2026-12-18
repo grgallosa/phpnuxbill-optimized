@@ -44,6 +44,7 @@
             </a>
             <nav class="navbar navbar-static-top">
                 <a href="#" class="sidebar-toggle" data-toggle="push-menu" role="button">
+                    <i class="ph-bold ph-list" aria-hidden="true"></i>
                     <span class="sr-only">Toggle navigation</span>
                 </a>
                 <div class="navbar-custom-menu">
@@ -144,14 +145,6 @@
                         </a>
                     </li>
                     {$_MENU_AFTER_INBOX}
-                    {if $_c['disable_voucher'] != 'yes'}
-                        <li {if $_system_menu eq 'voucher'}class="active" {/if}>
-                            <a href="{Text::url('voucher/activation')}">
-                                <i class="ph-bold ph-ticket"></i>
-                                <span>Voucher</span>
-                            </a>
-                        </li>
-                    {/if}
                     {if $_c['payment_gateway'] != 'none' or $_c['payment_gateway'] == '' }
                         {if $_c['enable_balance'] == 'yes'}
                             <li {if $_system_menu eq 'balance'}class="active" {/if}>

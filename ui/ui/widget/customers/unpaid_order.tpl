@@ -25,7 +25,7 @@
                 </tbody>
             </table>
         </div>
-        <div class="nux-card-footer" style="display:flex; align-items:center; justify-content:flex-end; gap:8px;">
+        <div class="panel-footer nux-card-footer" style="display:flex; align-items:center; justify-content:flex-end; gap:8px;">
             <a href="{Text::url('order/view/', $unpaid['id'], '/cancel')}" class="btn btn-danger btn-sm"
                 onclick="return ask(this, '{Lang::T('Cancel it?')}')">
                 <i class="ph-bold ph-trash" aria-hidden="true"></i> {Lang::T('Cancel')}

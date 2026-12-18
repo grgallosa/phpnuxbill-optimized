@@ -114,7 +114,7 @@
                     {/if}
                 </table>
             </div>
-            <div class="nux-card-footer" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <div class="panel-footer nux-card-footer" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
                 <div>
                     {if $_bill['status'] == 'on' && $_bill['prepaid'] != 'YES'}
                         <form method="post" action="{Text::url('home')}" class="inline-block">

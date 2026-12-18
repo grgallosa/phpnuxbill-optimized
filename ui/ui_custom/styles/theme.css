@@ -308,6 +308,10 @@ body.modern-skin-dark .main-header .navbar {
     box-shadow: none;
 }
 
+body.modern-skin-dark .main-header .sidebar-toggle:before {
+    content: none !important;
+}
+
 body.modern-skin-dark .main-header .sidebar-toggle {
     display: inline-flex;
     align-items: center;
@@ -801,14 +805,15 @@ body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > l
 /* Dark-mode toggle: same ghost icon-button treatment as the search and
    sidebar-toggle buttons (36px, transparent until hover) so all header
    controls share one design language. */
-body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > li > .toggle-container {
+body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > li > .toggle-container,
+body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > li.notifications-menu > a {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 36px;
     height: 36px;
-    /* Very small gap from the neighbouring search/profile controls. */
-    margin: 7px 4px;
+    /* Tight gap between header icon controls. */
+    margin: 7px 1px;
     padding: 0;
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
@@ -818,11 +823,22 @@ body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > l
     transition: background-color .12s ease, border-color .12s ease, color .12s ease;
 }
 
+body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > li > .toggle-container .toggle-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
 /* !important needed: the legacy AdminLTE skin paints navbar-custom-menu
    links #3d4e68 on hover/focus/active/visited with !important. */
 body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > li > .toggle-container:hover,
 body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > li > .toggle-container:focus,
-body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > li > .toggle-container:active {
+body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > li > .toggle-container:active,
+body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > li.notifications-menu > a:hover,
+body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > li.notifications-menu > a:focus,
+body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > li.notifications-menu > a:active,
+body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > li.notifications-menu.open > a {
     border-color: var(--border) !important;
     background: var(--hover) !important;
     background-image: none !important;
@@ -832,7 +848,8 @@ body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > l
 body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > li > a > .ph-bold,
 body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > li > .toggle-container .ph-bold,
 body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > li > .toggle-container .toggle-icon .ph-bold {
-    font-size: 14px;
+    font-size: 16px;
+    line-height: 1;
     color: inherit;
     opacity: 1;
 }
@@ -1097,7 +1114,11 @@ body.modern-skin-dark .main-header .user-menu .user-footer .btn {
         margin-left: 0 !important;
     }
 
-    body.modern-skin-dark .main-header .sidebar-toggle {
+    body.modern-skin-dark .main-header .sidebar-toggle:before {
+    content: none !important;
+}
+
+body.modern-skin-dark .main-header .sidebar-toggle {
         flex: 0 0 36px;
         margin: 7px 0 7px 7px;
     }
@@ -1128,7 +1149,8 @@ body.modern-skin-dark .main-header .user-menu .user-footer .btn {
     }
 
     /* Very very small gap between header controls on mobile. */
-    body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > li > .toggle-container {
+    body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > li > .toggle-container,
+body.modern-skin-dark .main-header .navbar .navbar-custom-menu > .navbar-nav > li.notifications-menu > a {
         margin: 7px 2px;
     }
 
@@ -2247,9 +2269,11 @@ body.modern-skin-dark .nux-form-actions > .btn-primary:focus {
 
 /* Account card footer: transparent so the action buttons sit directly on
    the panel surface instead of a differently-shaded strip. */
-body.modern-skin-dark .panel-footer.nux-card-footer {
+body.modern-skin-dark .panel-footer.nux-card-footer,
+body.modern-skin-dark .nux-card-footer {
     background: transparent;
     border-top: 1px solid var(--border);
+    padding: 12px 16px;
 }
 
 /* Account profile card header: centered avatar, name + role badge, subtitle,

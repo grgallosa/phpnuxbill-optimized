@@ -3032,15 +3032,64 @@ body.modern-skin-dark .swal2-confirm {
 }
 
 body.modern-skin-dark .swal2-toast {
-    background: var(--surface);
-    color: var(--text);
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow-md);
+    display: flex !important;
+    align-items: center !important;
+    width: auto !important;
+    max-width: 380px !important;
+    padding: 10px 14px !important;
+    gap: 8px;
+    background: var(--surface) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: var(--radius-md) !important;
+    box-shadow: var(--shadow-md) !important;
 }
 
+body.modern-skin-dark .swal2-toast .swal2-icon {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 18px !important;
+    height: 18px !important;
+    min-width: 18px !important;
+    margin: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+}
+
+body.modern-skin-dark .swal2-toast .swal2-icon .swal2-icon-content {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 16px !important;
+    line-height: 1 !important;
+}
+
+body.modern-skin-dark .swal2-toast .swal2-icon.swal2-success { color: var(--green, #22c55e) !important; }
+body.modern-skin-dark .swal2-toast .swal2-icon.swal2-warning { color: var(--warning, #f59e0b) !important; }
+body.modern-skin-dark .swal2-toast .swal2-icon.swal2-error { color: var(--danger, #ef4444) !important; }
+body.modern-skin-dark .swal2-toast .swal2-icon.swal2-info { color: var(--blue, #3b82f6) !important; }
+
 body.modern-skin-dark .swal2-toast .swal2-title {
-    font-size: 13px;
-    color: var(--text);
+    margin: 0 2px !important;
+    padding: 0 !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    line-height: 1.4 !important;
+    color: var(--text) !important;
+}
+
+body.modern-skin-dark .swal2-toast .swal2-timer-progress-bar {
+    height: 2px !important;
+    background: var(--blue) !important;
+    opacity: .65;
+}
+
+body.modern-skin-dark .swal2-toast .swal2-close {
+    width: 22px !important;
+    height: 22px !important;
+    font-size: 16px !important;
+    color: var(--text-3) !important;
 }
 
 /* --------------------------------------------------------------------------

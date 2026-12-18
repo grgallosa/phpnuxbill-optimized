@@ -38,18 +38,18 @@
         </div>
         {if isset($notify)}
             <script>
-                // Display SweetAlert toast notification
                 Swal.fire({
-                    icon: '{if $notify_t == "s"}success{else}warning{/if}',
-                    title: '{$notify}',
                     toast: true,
+                    icon: '{if $notify_t == "s"}success{elseif $notify_t == "w"}warning{elseif $notify_t == "e"}error{else}info{/if}',
+                    iconHtml: '<i class="ph-bold ph-{if $notify_t == "s"}check-circle{elseif $notify_t == "w"}warning{elseif $notify_t == "e"}x-circle{else}info{/if}" aria-hidden="true"></i>',
+                    title: '{$notify|escape:"javascript"}',
                     position: 'top-end',
                     showConfirmButton: false,
-                    timer: 5000,
+                    timer: 4000,
                     timerProgressBar: true,
                     didOpen: (toast) => {
-                        toast.addEventListener('mouseenter', Swal.stopTimer)
-                        toast.addEventListener('mouseleave', Swal.resumeTimer)
+                        toast.addEventListener('mouseenter', Swal.stopTimer);
+                        toast.addEventListener('mouseleave', Swal.resumeTimer);
                     }
                 });
             </script>

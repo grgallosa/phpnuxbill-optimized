@@ -27,7 +27,7 @@
     <link rel="stylesheet" href="{$app_url}/ui/ui/styles/7.css" />
     <link rel="stylesheet" href="{$app_url}/ui/ui/fonts/phosphor-regular/style.css" />
     <link rel="stylesheet" href="{$app_url}/ui/ui/fonts/phosphor-bold/style.css" />
-    <link rel="stylesheet" href="{$app_url}/ui/ui_custom/styles/theme.css?v=2026.12.18ae" />
+    <link rel="stylesheet" href="{$app_url}/ui/ui_custom/styles/theme.css?v=2026.12.19a" />
     <link rel="stylesheet" href="{$app_url}/ui/ui_custom/styles/custom.css?v=6" />
     <script src="{$app_url}/ui/ui_custom/styles/ui.js?v=2026.12.12b" defer></script>
 
@@ -129,6 +129,7 @@
                             <p class="nux-search-suggest-label">{Lang::T('Suggestions')}</p>
                             <ul>
                                 <li><a href="{Text::url('customers/list')}"><span class="nux-suggest-icon"><i aria-hidden="true" class="ph-bold ph-users"></i></span><span class="nux-suggest-name">{Lang::T('Customers')}</span></a></li>
+                                <li><a href="{Text::url('leads/list')}"><span class="nux-suggest-icon"><i aria-hidden="true" class="ph-bold ph-user-plus"></i></span><span class="nux-suggest-name">{Lang::T('Leads')}</span></a></li>
                                 <li><a href="{Text::url('plan/voucher')}"><span class="nux-suggest-icon"><i aria-hidden="true" class="ph-bold ph-ticket"></i></span><span class="nux-suggest-name">{Lang::T('Vouchers')}</span></a></li>
                                 <li><a href="{Text::url('services/pppoe')}"><span class="nux-suggest-icon"><i aria-hidden="true" class="ph-bold ph-network"></i></span><span class="nux-suggest-name">{Lang::T('PPPoE')}</span></a></li>
                                 <li><a href="{Text::url('settings/app')}"><span class="nux-suggest-icon"><i aria-hidden="true" class="ph-bold ph-gear"></i></span><span class="nux-suggest-name">{Lang::T('Settings')}</span></a></li>
@@ -161,6 +162,14 @@
                             <span>{Lang::T('Customer')}</span>
                         </a>
                     </li>
+                    {if in_array($_admin['user_type'],['SuperAdmin','Admin','Agent','Sales'])}
+                    <li {if $_system_menu eq 'leads' }class="active" {/if}>
+                        <a href="{Text::url('leads/list')}">
+                            <i class="ph-bold ph-user-plus" aria-hidden="true"></i>
+                            <span>{Lang::T('Leads')}</span>
+                        </a>
+                    </li>
+                    {/if}
                     {$_MENU_AFTER_CUSTOMERS}
                     {if !in_array($_admin['user_type'],['Report'])}
                     <li class="{if $_routes[0] eq 'plan' || $_routes[0] eq 'coupons'}active{/if} treeview">

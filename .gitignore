@@ -41,6 +41,8 @@ ui/ui_custom/**
 !ui/ui_custom/admin/admin/list.tpl
 !ui/ui_custom/admin/customers/
 !ui/ui_custom/admin/customers/edit.tpl
+!ui/ui_custom/admin/leads/
+!ui/ui_custom/admin/leads/**
 !ui/ui_custom/admin/maps/
 !ui/ui_custom/admin/maps/**
 !ui/ui_custom/admin/odp/

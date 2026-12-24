@@ -552,3 +552,24 @@ INSERT INTO `tbl_widgets` (`id`, `orders`, `position`, `user`, `enabled`, `title
 (64, 2, 1, 'Customer', 1, 'Announcement', 'announcement', ''),
 (65, 5, 1, 'Customer', 1, 'Recharge A Friend', 'recharge_a_friend', ''),
 (66, 2, 2, 'Customer', 1, 'Voucher Activation', 'voucher_activation', '');
+
+CREATE TABLE IF NOT EXISTS `tbl_pending_applications` (
+  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `plan_slug` VARCHAR(64) NOT NULL,
+  `plan_id` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'Mapped server-side to PHPNuxBill tbl_plans.id',
+  `full_name` VARCHAR(120) NOT NULL,
+  `phone` VARCHAR(20) NOT NULL DEFAULT '',
+  `email` VARCHAR(160) NOT NULL DEFAULT '',
+  `barangay` VARCHAR(150) NOT NULL,
+  `landmark` VARCHAR(200) NOT NULL DEFAULT '',
+  `latitude` DECIMAL(9, 6) NOT NULL,
+  `longitude` DECIMAL(9, 6) NOT NULL,
+  `install_slot` VARCHAR(64) NOT NULL DEFAULT 'Anytime',
+  `referral_note` TEXT NULL,
+  `status` ENUM('pending', 'surveyed', 'installed', 'rejected') NOT NULL DEFAULT 'pending',
+  `ip_address` VARCHAR(45) NOT NULL DEFAULT '0.0.0.0',
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  INDEX `idx_pending_status_created` (`status`, `created_at`),
+  INDEX `idx_pending_ip_created` (`ip_address`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

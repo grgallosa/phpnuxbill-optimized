@@ -149,6 +149,14 @@
                             <span>{Lang::T('Customer')}</span>
                         </a>
                     </li>
+                    {if in_array($_admin['user_type'],['SuperAdmin','Admin','Agent','Sales'])}
+                    <li {if $_system_menu eq 'leads' }class="active" {/if}>
+                        <a href="{Text::url('leads/list')}">
+                            <i class="ph-bold ph-user-plus" aria-hidden="true"></i>
+                            <span>{Lang::T('Leads')}</span>
+                        </a>
+                    </li>
+                    {/if}
                     {$_MENU_AFTER_CUSTOMERS}
                     {if !in_array($_admin['user_type'],['Report'])}
                     <li class="{if $_routes[0] eq 'plan' || $_routes[0] eq 'coupons'}active{/if} treeview">

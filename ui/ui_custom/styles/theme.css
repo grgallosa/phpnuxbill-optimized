@@ -5578,13 +5578,16 @@ body.modern-skin-dark .nux-stack-form .nux-address-row .control-label {
     margin-bottom: 4px;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 767px) {
     body.modern-skin-dark .nux-stack-form .nux-address-row {
-        flex-wrap: wrap;
+        flex-direction: column;
+        flex-wrap: nowrap;
+        gap: 12px;
     }
 
     body.modern-skin-dark .nux-stack-form .nux-address-row > [class*="col-"] {
-        flex: 1 1 120px;
+        flex: 0 0 auto;
+        width: 100%;
     }
 }
 
